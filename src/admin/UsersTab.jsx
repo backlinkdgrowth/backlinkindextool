@@ -78,14 +78,26 @@ function UserRow({ user: u, act, showCreds }) {
     const r = await act("updateUser", { id: u.id, newPassword: true });
     if (r?.answer.created) showCreds(r.answer.created);
   }
+  async function changeCredits(add) {
+    const r = await act("updateUser", { id: u.id, add });
+    const now = r?.state.users.find(x => x.id === u.id);
+    if (now) toast(u.username + " now has " + num(clampCredits(now.credits)) + " credits");
+  }
   async function addCredits() {
-    const v = prompt("How many credits do you want to add to " + u.username + "?\nThey have " + left + " now. Use a minus number (e.g. -5) to take credits away.", "10");
+    const v = prompt("How many credits do you want to add to " + u.username + "?\nThey have " + num(left) + " now.", "10");
     if (v === null) return;
     const n = parseInt(v, 10);
     if (!n) return toast("Type a number of credits", "err");
-    const r = await act("updateUser", { id: u.id, add: n });
-    const now = r?.state.users.find(x => x.id === u.id);
-    if (now) toast(u.username + " now has " + num(clampCredits(now.credits)) + " credits");
+    await changeCredits(n);
+  }
+  // for credits that were given by mistake
+  async function deductCredits() {
+    const v = prompt("How many credits do you want to take away from " + u.username + "?\nThey have " + num(left) + " now.", "");
+    if (v === null) return;
+    const n = Number(v.replace(/[\s,]/g, ""));
+    if (!Number.isInteger(n) || n < 1) return toast("Type a whole number of credits, for example 10", "err");
+    if (n > left) return toast(u.username + " only has " + num(left) + " credits", "err");
+    await changeCredits(-n);
   }
   const toggle = () => act("updateUser", { id: u.id, active: !u.active }, u.username + (u.active ? " disabled" : " enabled"));
   async function remove() {
@@ -101,6 +113,7 @@ function UserRow({ user: u, act, showCreds }) {
         <CreditInput value={left} label={"Credits of " + u.username}
           onSave={n => act("updateUser", { id: u.id, credits: n }, u.username + " now has " + num(n) + " credits")} />
         <BusyButton className="btn ghost sm" data-act="add" title="Add credits to this user" action={addCredits}>+ Add</BusyButton>
+        <BusyButton className="btn ghost sm" data-act="deduct" title="Take credits away from this user" disabled={left === 0} action={deductCredits}>- Deduct</BusyButton>
       </div></td>
       <td><b>{num(u.used || 0)}</b></td>
       <td><Badge type={u.active ? "on" : "off"}>{u.active ? "Active" : "Disabled"}</Badge></td>
