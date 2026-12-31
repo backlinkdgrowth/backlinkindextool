@@ -3,14 +3,14 @@ import { usePending } from "../hooks/usePending.js";
 import { fmt } from "../lib/format.js";
 import { STATUSES } from "../lib/links.js";
 
-export function LinkRow({ link: s, number, wait, service, sending, picked, answer, onPick, onSend, onVerify, onRemove, onStatus }) {
+export function LinkRow({ link: s, userName, number, wait, service, sending, picked, answer, onPick, onSend, onVerify, onRemove, onStatus }) {
   const [status, saveStatus] = usePending(s.status);
   return (
     <tr data-id={s.id} className={picked ? "picked" : undefined}>
       <td><input type="checkbox" data-act="pick" checked={picked} disabled={sending || wait > 0} onChange={e => onPick(e.target.checked)}
         title="Tick to submit this link for indexing" aria-label={"Select " + s.url} /></td>
       <td>{number}</td>
-      <td className="mono">{s.username}</td>
+      <td><div className="mono">{s.username}</div>{userName && <div className="hint">{userName}</div>}</td>
       <td className="url"><a href={s.url} target="_blank" rel="noopener">{s.url}</a><div>
         <span className={cx("sub-count", !s.submitCount && "zero")} title="Times this link was submitted for indexing">
           {"Submitted " + (s.submitCount || 0) + (Number(s.submitCount) === 1 ? " time" : " times")}</span></div></td>

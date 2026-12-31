@@ -26,6 +26,7 @@ export function LinksTab({ state, service, call, load, act, sender, onRefresh, s
   // "Select all" and "Mark this page" only touch the page you are looking at, never the other pages
   const view = pageOf(found, page);
 
+  const names = useMemo(() => new Map(state.users.map(u => [u.id, u.label])), [state.users]);
   const { selected, sending, tick, send } = sender;
   const waits = view.rows.map(s => secondsToWait(s, state));
   const eligible = view.rows.filter((s, i) => !waits[i] && !sending.has(s.id));
@@ -107,7 +108,7 @@ export function LinksTab({ state, service, call, load, act, sender, onRefresh, s
           </tr></thead>
           <tbody id="linkBody">
             {view.rows.map((s, i) => (
-              <LinkRow key={s.id} link={s} number={view.start + i + 1} wait={waits[i]} service={service}
+              <LinkRow key={s.id} link={s} userName={names.get(s.userId)} number={view.start + i + 1} wait={waits[i]} service={service}
                 sending={sending.has(s.id)} picked={selected.has(s.id)} answer={sender.answers[s.id]}
                 onPick={on => tick([s.id], on)} onSend={() => send([s.id])} onVerify={() => verify(s)} onRemove={() => remove(s)}
                 onStatus={value => act("setLinkStatus", { ids: [s.id], status: value }, "Status saved")} />
