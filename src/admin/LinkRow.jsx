@@ -1,7 +1,7 @@
 import { Badge, BusyButton, cx } from "../components/ui.jsx";
 import { usePending } from "../hooks/usePending.js";
 import { fmt } from "../lib/format.js";
-import { STATUSES } from "../lib/links.js";
+import { googleCheckUrl, STATUSES } from "../lib/links.js";
 
 export function LinkRow({ link: s, userName, number, wait, service, sending, picked, answer, onPick, onSend, onVerify, onRemove, onStatus }) {
   const [status, saveStatus] = usePending(s.status);
@@ -19,6 +19,8 @@ export function LinkRow({ link: s, userName, number, wait, service, sending, pic
         onChange={e => { const v = e.target.value; e.target.blur(); saveStatus(v, () => onStatus(v)); }}>
         {STATUSES.map(x => <option key={x}>{x}</option>)}
       </select></td>
+      <td><a className="btn ghost sm" data-act="google" href={googleCheckUrl(s.url)} target="_blank" rel="noopener noreferrer"
+        title="Searches Google for site: and this link. If the page shows up, it is indexed.">Check</a></td>
       <td style={{ minWidth: 170 }}>
         {sending ? <Badge type="Pending">Submitting to {service.name}...</Badge>
           : <IndexingCell s={s} wait={wait} service={service} answer={answer} onSend={onSend} onVerify={onVerify} />}

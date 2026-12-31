@@ -42,6 +42,7 @@ function GenerateForm({ act, credits, setCredits, showCreds }) {
 
   async function submit(e) {
     e.preventDefault();
+    if (!label.trim()) return toast("Type the name of the user first", "err"); // only spaces
     const n = clampCredits(credits);
     const r = await run(() => act("genUsers", { credits: n, count: Math.max(1, Math.min(50, parseInt(count, 10) || 1)), label: label.trim() }));
     if (!r) return;
@@ -54,8 +55,8 @@ function GenerateForm({ act, credits, setCredits, showCreds }) {
       <h2>Generate user logins</h2>
       <p className="sub">Creates a random User ID and password for each user.</p>
       <form id="genForm" className="gen-row" onSubmit={submit}>
-        <Field label="Name or note (optional)" id="gLabel">
-          <input id="gLabel" className="input" placeholder="e.g. Client name" value={label} onChange={e => setLabel(e.target.value)} />
+        <Field label="Name" id="gLabel">
+          <input id="gLabel" className="input" placeholder="e.g. Client name" required value={label} onChange={e => setLabel(e.target.value)} />
         </Field>
         <Field label="Credits (any number)" id="gCredits">
           <input id="gCredits" className="input" type="number" min="0" max={MAX_CREDITS} step="1" value={credits} onChange={e => setCredits(e.target.value)} />

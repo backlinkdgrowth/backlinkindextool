@@ -4,6 +4,9 @@ export const STATUSES = ["Pending", "Submitted", "Indexed", "Failed"];
 // http/https, www, capital letters and a slash at the end do not matter
 const plainUrl = s => String(s || "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/+$/, "");
 
+// Google search that shows the page only when Google has indexed it
+export const googleCheckUrl = url => "https://www.google.com/search?q=" + encodeURIComponent("site:" + url);
+
 // links that contain the search text; an exact match comes first
 export function searchLinks(list, query) {
   const q = plainUrl(query);

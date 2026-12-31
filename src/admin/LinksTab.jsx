@@ -104,7 +104,7 @@ export function LinksTab({ state, service, call, load, act, sender, onRefresh, s
         <table>
           <thead><tr>
             <th style={{ width: 34 }}><TriCheckbox id="selAllHead" title="Select all links on this page" aria-label="Select all links on this page" {...selectAll} /></th>
-            <th>#</th><th>User</th><th>URL</th><th>Submitted</th><th>Status</th><th id="thIdx">Indexing ({service.name} API)</th><th />
+            <th>#</th><th>User</th><th>URL</th><th>Submitted</th><th>Status</th><th>Google check</th><th id="thIdx">Indexing ({service.name} API)</th><th />
           </tr></thead>
           <tbody id="linkBody">
             {view.rows.map((s, i) => (
@@ -113,7 +113,7 @@ export function LinksTab({ state, service, call, load, act, sender, onRefresh, s
                 onPick={on => tick([s.id], on)} onSend={() => send([s.id])} onVerify={() => verify(s)} onRemove={() => remove(s)}
                 onStatus={value => act("setLinkStatus", { ids: [s.id], status: value }, "Status saved")} />
             ))}
-            {!view.rows.length && <EmptyRow cols={8}>No links match your search or filters.</EmptyRow>}
+            {!view.rows.length && <EmptyRow cols={9}>No links match your search or filters.</EmptyRow>}
           </tbody>
         </table>
       </div>
