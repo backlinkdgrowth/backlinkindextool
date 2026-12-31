@@ -1,0 +1,144 @@
+import { useEffect, useMemo, useReducer, useState } from "react";
+import { Pager } from "../components/Pager.jsx";
+import { SearchRow } from "../components/SearchRow.jsx";
+import { StatusFilter } from "../components/StatusFilter.jsx";
+import { BusyButton, EmptyRow, hiddenIf, Notice, TriCheckbox } from "../components/ui.jsx";
+import { download } from "../lib/browser.js";
+import { plural } from "../lib/format.js";
+import { pageOf, searchLinks } from "../lib/links.js";
+import { toast, toastError } from "../lib/toast.js";
+import { LinkRow } from "./LinkRow.jsx";
+import { linksCsv } from "./linksCsv.js";
+import { VerifyResult } from "./ResultModal.jsx";
+import { secondsToWait } from "./service.js";
+
+const NO_FILTERS = { user: "", status: "", date: "", search: "" };
+
+export function LinksTab({ state, service, call, load, act, sender, onRefresh, showResult }) {
+  const [filters, setFilters] = useState(NO_FILTERS);
+  const [page, setPage] = useState(1);
+  const change = part => { setFilters(f => ({ ...f, ...part })); setPage(1); };
+
+  const user = state.users.some(u => u.id === filters.user) ? filters.user : ""; // the user may have been deleted
+  const { status, date, search } = filters;
+  const found = useMemo(() => searchLinks(state.links.filter(s =>
+    (!user || s.userId === user) && (!status || s.status === status) && (!date || s.date === date)), search), [state.links, user, status, date, search]);
+  // "Select all" and "Mark this page" only touch the page you are looking at, never the other pages
+  const view = pageOf(found, page);
+
+  const { selected, sending, tick, send } = sender;
+  const waits = view.rows.map(s => secondsToWait(s, state));
+  const eligible = view.rows.filter((s, i) => !waits[i] && !sending.has(s.id));
+  useCountdown(waits.some(Boolean));
+
+  const allTicked = eligible.length > 0 && eligible.every(s => selected.has(s.id));
+  const selectAll = {
+    checked: allTicked, some: eligible.some(s => selected.has(s.id)), disabled: !eligible.length,
+    onChange: e => tick(eligible.map(s => s.id), e.target.checked)
+  };
+  const n = selected.size, cost = plural(n * service.perLink, service.name + " credit");
+
+  async function sendSelected() {
+    const ids = state.links.filter(s => selected.has(s.id) && !sending.has(s.id) && !secondsToWait(s, state)).map(s => s.id);
+    if (!ids.length) return toast("Tick the links you want to submit first", "err");
+    const price = plural(ids.length * service.perLink, service.name + " credit");
+    if (confirm(`Submit ${plural(ids.length, "link")} to ${service.full} for indexing? This uses ${price} (you have ${service.credits || 0}).`)) send(ids);
+  }
+  async function markPage() {
+    const ids = view.rows.map(s => s.id);
+    if (!ids.length) return toast("No links shown", "err");
+    if (confirm("Mark " + plural(ids.length, "link") + " as Indexed?")) await act("setLinkStatus", { ids, status: "Indexed" }, plural(ids.length, "link") + " marked Indexed");
+  }
+  async function checkApex() {
+    const ids = found.filter(s => s.trackingId).map(s => s.id);
+    if (!ids.length) return toast("None of the links shown have been sent to Apex yet", "err");
+    const r = (await act("apexCheck", { ids }))?.answer;
+    if (r) toast(r.checked + " checked, " + r.indexed + " indexed" + (r.failed ? ", " + r.failed + " failed" : ""));
+  }
+  async function verify(link) {
+    try {
+      const r = await call("apexVerify", { id: link.id });
+      showResult("Verify with Apex Indexer", <VerifyResult r={r} link={link} />);
+      await load();
+    } catch (err) { toastError(err); }
+  }
+  async function remove(link) {
+    if (!confirm("Remove this link?" + (link.submitCount ? " It was already sent for indexing, so the user does not get the credit back." : " It was never sent for indexing, so the user gets 1 credit back."))) return;
+    const r = (await act("deleteLink", { id: link.id }))?.answer;
+    if (r) toast(r.refunded ? "Link removed, 1 credit given back" : "Link removed");
+  }
+  const exportCsv = () => download("submitted-links-" + state.today + ".csv", "\ufeff" + linksCsv(found), "text/csv");
+
+  return (
+    <>
+      <div className="card-head">
+        <h2>Submitted links</h2>
+        <div className="spacer" />
+        <div className="filters">
+          <select id="fUser" className="input" aria-label="User" value={user} onChange={e => { change({ user: e.target.value }); e.target.blur(); }}>
+            <option value="">All users</option>
+            {state.users.map(u => <option key={u.id} value={u.id}>{u.username}</option>)}
+          </select>
+          <StatusFilter value={status} onChange={v => change({ status: v })} />
+          <input id="fDate" className="input" type="date" aria-label="Date" value={date} onChange={e => change({ date: e.target.value })} />
+          <BusyButton id="refreshBtn" className="btn ghost" action={onRefresh}>Refresh</BusyButton>
+          <BusyButton id="bulkBtn" className="btn ghost" action={markPage}>Mark this page as Indexed</BusyButton>
+          <BusyButton id="apexCheckBtn" className={hiddenIf(service.id !== "apex", "btn ghost")} disabled={!state.apex.hasKey} action={checkApex}
+            title="Gets the latest Apex status for all links that match the search and filters">Check Apex status</BusyButton>
+          <button type="button" id="csvBtn" className="btn ghost" onClick={exportCsv}>Export CSV</button>
+        </div>
+      </div>
+      <SearchRow value={search} onChange={v => change({ search: v })} onSearch={() => setPage(1)} onClear={() => change(NO_FILTERS)} />
+      <UnsentNote links={state.links} service={service} />
+      <div className="bulk-bar">
+        <label className="bulk-all"><TriCheckbox id="selAll" {...selectAll} /> Select all links on this page</label>
+        <span id="selCount" className="hint">{n ? `${plural(n, "link")} selected (${cost})` : "No links selected"}</span>
+        <div className="spacer" />
+        <button type="button" id="apexSendBtn" className="btn" disabled={!n || !service.hasKey || sending.size > 0} onClick={sendSelected}
+          title={service.hasKey ? "Sends with " + service.full : "Add your " + service.full + " API key under Settings first"}>
+          {sending.size > 1 ? "Submitting " + sending.size + " links..." : "Submit selected for indexing" + (n ? " (" + n + ")" : "")}
+        </button>
+      </div>
+      <div className="table-wrap">
+        <table>
+          <thead><tr>
+            <th style={{ width: 34 }}><TriCheckbox id="selAllHead" title="Select all links on this page" aria-label="Select all links on this page" {...selectAll} /></th>
+            <th>#</th><th>User</th><th>URL</th><th>Submitted</th><th>Status</th><th id="thIdx">Indexing ({service.name} API)</th><th />
+          </tr></thead>
+          <tbody id="linkBody">
+            {view.rows.map((s, i) => (
+              <LinkRow key={s.id} link={s} number={view.start + i + 1} wait={waits[i]} service={service}
+                sending={sending.has(s.id)} picked={selected.has(s.id)} answer={sender.answers[s.id]}
+                onPick={on => tick([s.id], on)} onSend={() => send([s.id])} onVerify={() => verify(s)} onRemove={() => remove(s)}
+                onStatus={value => act("setLinkStatus", { ids: [s.id], status: value }, "Status saved")} />
+            ))}
+            {!view.rows.length && <EmptyRow cols={8}>No links match your search or filters.</EmptyRow>}
+          </tbody>
+        </table>
+      </div>
+      <Pager id="linkPager" view={view} onPage={p => { setPage(p); document.getElementById("tab-links").scrollIntoView(); }} />
+    </>
+  );
+}
+
+function UnsentNote({ links, service }) {
+  const unsent = links.filter(s => !s.submitCount && s.status !== "Indexed").length;
+  if (!service.hasKey || !unsent) return null;
+  return (
+    <Notice type="warn" id="unsentNote">
+      <b>{plural(unsent, "link")} {unsent === 1 ? "has" : "have"} not been sent for indexing yet.</b>{" "}
+      {service.auto ? "Automatic sending is on, but these were not accepted. The reason is shown on each link."
+        : <>Click <b>Submit for indexing</b> beside a link, or tick several links and click <b>Submit selected for indexing</b>.</>}
+    </Notice>
+  );
+}
+
+// redraws twice a second while a link on the page counts down ("Submit again in 3s")
+function useCountdown(on) {
+  const [, redraw] = useReducer(x => x + 1, 0);
+  useEffect(() => {
+    if (!on) return;
+    const timer = setInterval(redraw, 500);
+    return () => clearInterval(timer);
+  }, [on]);
+}

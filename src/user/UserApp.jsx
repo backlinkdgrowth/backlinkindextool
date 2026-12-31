@@ -1,0 +1,71 @@
+import { useCallback, useState } from "react";
+import { Shell } from "../components/Shell.jsx";
+import { TopBar } from "../components/TopBar.jsx";
+import { useBoot } from "../hooks/useBoot.js";
+import { useLiveRefresh } from "../hooks/useLiveRefresh.js";
+import { useSession } from "../hooks/useSession.js";
+import { api } from "../lib/api.js";
+import { toast, toastError } from "../lib/toast.js";
+import { CreditMeter } from "./CreditMeter.jsx";
+import { History } from "./History.jsx";
+import { SubmitLinks } from "./SubmitLinks.jsx";
+
+export function UserApp({ notice }) {
+  const session = useSession("user");
+  const [data, setData] = useState(null); // the server's answer: user, left, used, today, links
+  const [submitting, setSubmitting] = useState(false);
+  const [page, setPage] = useState(1);
+  const [hasToken] = useState(() => !!session.token.current);
+  const screen = data ? "app" : hasToken ? "boot" : "login";
+
+  const { call } = session;
+  const reload = useCallback(() => call("me").then(setData), [call]);
+  const bootMsg = useBoot(hasToken, reload);
+
+  // admin changes to credits or link status show up by themselves
+  useLiveRefresh({ on: !!data, role: "user", session, isBusy: () => submitting, reload });
+
+  const login = (username, password) => api("userLogin", { username, password }).then(r => { session.save(r.token); setData(r); });
+  const refresh = () => reload().then(() => toast("Up to date"), toastError);
+
+  async function submit(urls) {
+    setSubmitting(true);
+    try {
+      const r = await call("submit", { urls });
+      if (r.added) setPage(1);
+      setData(r);
+      return r;
+    } catch (err) {
+      toastError(err);
+      reload().catch(() => {});
+      return null;
+    } finally { setSubmitting(false); }
+  }
+
+  return (
+    <Shell screen={screen} logo="L" title="Link Indexing" bootMsg={bootMsg} login={{
+      intro: "Sign in with the User ID and password given by your admin.",
+      userLabel: "User ID", placeholder: "user_xxxxxx", ids: ["lu", "lp"], notice, onLogin: login,
+      setupText: "This dashboard is not connected yet. Ask your admin to finish the Google Sheets setup."
+    }}>
+      {data && <>
+        <TopBar logo="L" name="User Dashboard" refreshId="refreshBtn" onRefresh={refresh} onLogout={session.logout}>
+          <div className="who">Signed in as <b id="whoName">{data.user.label ? `${data.user.label} (${data.user.username})` : data.user.username}</b></div>
+        </TopBar>
+        <main>
+          <div className="grid two user-two">
+            <div className="grid">
+              <CreditMeter left={data.left} used={data.used} />
+              <section className="card">
+                <h2>How it works</h2>
+                <p className="sub" style={{ margin: 0 }}>Each link you submit uses 1 credit. Your admin decides how many credits you get. Credits stay until you use them: they do not expire and do not reset. When they run out, ask your admin for more.</p>
+              </section>
+            </div>
+            <SubmitLinks left={data.left} used={data.used} submitting={submitting} onSubmit={submit} />
+          </div>
+          <History data={data} page={page} setPage={setPage} />
+        </main>
+      </>}
+    </Shell>
+  );
+}
