@@ -3,7 +3,8 @@ import { BusyButton, Divider, Field, Notice } from "../components/ui.jsx";
 import { useBusy } from "../hooks/useBusy.js";
 import { usePending } from "../hooks/usePending.js";
 import { download } from "../lib/browser.js";
-import { clampCredits, fmt, hasValue, MAX_CREDITS, plural } from "../lib/format.js";
+import { ask } from "../lib/dialog.js";
+import { clampCredits, fmt, hasValue, MAX_CREDITS, num, plural } from "../lib/format.js";
 import { toast, toastError } from "../lib/toast.js";
 import { ENGINES, viaFullName } from "./service.js";
 
@@ -63,10 +64,11 @@ function DefaultCredits({ state, act, onSaved }) {
 function CreditsForEveryone({ act }) {
   const [credits, setCredits] = useState("10");
   const [busy, run] = useBusy();
-  function apply(e) {
+  async function apply(e) {
     e.preventDefault();
+    if (!credits.trim()) return toast("Type a number of credits", "err");
     const n = clampCredits(credits);
-    if (confirm("Set every user's credits left to " + n + "?")) run(() => act("applyAll", { credits: n }, "Applied to all users"));
+    if (await ask({ title: "Apply credits to everyone", okText: "Apply to everyone", danger: true, message: <>Set every user's credits left to <b>{num(n)}</b>? Their current balances are replaced.</> })) run(() => act("applyAll", { credits: n }, "Applied to all users"));
   }
   return (
     <>
@@ -137,11 +139,10 @@ function Backup({ state, call, act }) {
     e.target.value = "";
     let data;
     try { data = readBackup(await text); } catch { return toast("Not a valid backup file", "err"); }
-    if (confirm("Restore this backup? Users are replaced with the ones in the file. Links that are not in the file are kept.")) act("restore", { data }, "Backup restored");
+    if (await ask({ title: "Restore backup", okText: "Restore backup", danger: true, message: "Restore this backup? Users are replaced with the ones in the file. Links that are not in the file are kept." })) act("restore", { data }, "Backup restored");
   }
-  async function wipe() {
-    if (confirm("Delete ALL users and links from the dashboard? Users cannot be brought back. A copy of the links stays in the DeletedLinks tab of your Google Sheet.")) await act("wipe", {}, "All data deleted");
-  }
+  const askWipe = () => ask({ title: "Delete all data", okText: "Delete everything", danger: true, message: <>Delete <b>ALL</b> users and links from the dashboard? Users cannot be brought back. A copy of the links stays in the DeletedLinks tab of your Google Sheet.</> });
+  const wipe = () => act("wipe", {}, "All data deleted");
   return (
     <>
       <h2>Backup</h2>
@@ -149,7 +150,7 @@ function Backup({ state, call, act }) {
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         <BusyButton id="exportBtn" className="btn ghost" action={save}>Download backup</BusyButton>
         <label className="btn ghost">Restore backup<input id="importFile" type="file" accept=".json" hidden onChange={restore} /></label>
-        <BusyButton id="wipeBtn" className="btn danger" action={wipe}>Delete all data</BusyButton>
+        <BusyButton id="wipeBtn" className="btn danger" ask={askWipe} action={wipe}>Delete all data</BusyButton>
       </div>
     </>
   );
@@ -211,9 +212,8 @@ function ApiKey({ id, name, full, service: x, intro, placeholder, removedMsg, ca
     const r = await act(id + "Balance", {});
     if (r) toast(name + " credits: " + r.answer.credits);
   }
-  async function remove() {
-    if (confirm("Remove the " + full + " API key? Links will stop going to " + name + " until you add it again.")) await act(id + "RemoveKey", {}, removedMsg);
-  }
+  const askRemove = () => ask({ title: "Remove API key", okText: "Remove key", danger: true, message: "Remove the " + full + " API key? Links will stop going to " + name + " until you add it again." });
+  const remove = () => act(id + "RemoveKey", {}, removedMsg);
 
   return (
     <>
@@ -234,7 +234,7 @@ function ApiKey({ id, name, full, service: x, intro, placeholder, removedMsg, ca
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <BusyButton type="submit" busy={busy}>Save and test key</BusyButton>
           <BusyButton id={id + "BalBtn"} className="btn ghost" disabled={!x.hasKey} action={balance}>Check balance</BusyButton>
-          <BusyButton id={id + "DelBtn"} className="btn danger" disabled={!x.hasKey} action={remove}>Remove key</BusyButton>
+          <BusyButton id={id + "DelBtn"} className="btn danger" disabled={!x.hasKey} ask={askRemove} action={remove}>Remove key</BusyButton>
         </div>
       </form>
     </>

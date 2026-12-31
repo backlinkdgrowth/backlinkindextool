@@ -4,7 +4,7 @@ import { viaFullName, viaName } from "./service.js";
 
 export function ResultModal({ open, title, body, onClose, onOpenLog }) {
   return (
-    <Modal id="apexModal" titleId="apexModalTitle" title={title} open={open} footer={<>
+    <Modal id="apexModal" titleId="apexModalTitle" title={title} open={open} onClose={onClose} footer={<>
       <button type="button" id="apexModalLog" className="btn ghost" onClick={onOpenLog}>Open API log</button>
       <button type="button" id="apexModalClose" className="btn" onClick={onClose}>Done</button>
     </>}>

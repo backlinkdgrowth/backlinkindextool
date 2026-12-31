@@ -3,6 +3,7 @@ import { Pager } from "../components/Pager.jsx";
 import { SearchRow } from "../components/SearchRow.jsx";
 import { StatusFilter } from "../components/StatusFilter.jsx";
 import { Badge, EmptyRow } from "../components/ui.jsx";
+import { downloadCsv } from "../lib/csv.js";
 import { fmt } from "../lib/format.js";
 import { pageOf, searchLinks } from "../lib/links.js";
 
@@ -17,8 +18,12 @@ function filterLinks(data, f) {
 export function History({ data, page, setPage }) {
   const card = useRef(null);
   const [filters, setFilters] = useState(NO_FILTERS);
-  const view = useMemo(() => pageOf(filterLinks(data, filters), page), [data, filters, page]);
+  const found = useMemo(() => filterLinks(data, filters), [data, filters]);
+  const view = pageOf(found, page);
   const change = part => { setFilters(f => ({ ...f, ...part })); setPage(1); };
+  // every link that matches the filters, not only this page
+  const saveCsv = () => downloadCsv("my-links-" + data.today + ".csv", ["URL", "Date", "Time", "Status"],
+    found.map(s => [s.url, s.date, new Date(Number(s.ts)).toLocaleTimeString(), s.status]));
 
   return (
     <section className="card" style={{ marginTop: 16 }} ref={card}>
@@ -35,19 +40,20 @@ export function History({ data, page, setPage }) {
           <label className="date-pick" htmlFor="fDate">Date <input id="fDate" className="input" type="date" title="Show the links submitted on this date"
             value={filters.date} onChange={e => change({ date: e.target.value, range: "all" })} /></label>
           <StatusFilter value={filters.status} onChange={status => change({ status })} />
+          <button type="button" id="csvBtn" className="btn ghost" disabled={!found.length} title="Downloads all links that match the filters" onClick={saveCsv}>Download CSV</button>
         </div>
       </div>
       <SearchRow value={filters.search} onChange={search => change({ search })} onSearch={() => setPage(1)} onClear={() => change(NO_FILTERS)} />
       <div className="table-wrap">
-        <table>
+        <table className="cards">
           <thead><tr><th>#</th><th>URL</th><th>Submitted</th><th>Status</th></tr></thead>
           <tbody id="histBody">
             {view.rows.map((s, i) => (
               <tr key={s.id ?? view.start + i}>
-                <td>{view.start + i + 1}</td>
-                <td className="url"><a href={s.url} target="_blank" rel="noopener">{s.url}</a></td>
-                <td>{fmt(s.ts)}</td>
-                <td><Badge type={s.status}>{s.status}</Badge></td>
+                <td className="no-phone">{view.start + i + 1}</td>
+                <td className="url" data-label="URL"><a href={s.url} target="_blank" rel="noopener">{s.url}</a></td>
+                <td data-label="Submitted">{fmt(s.ts)}</td>
+                <td data-label="Status"><Badge type={s.status}>{s.status}</Badge></td>
               </tr>
             ))}
             {!view.rows.length && <EmptyRow cols={4}>{filters.search.trim() ? "No links match your search."

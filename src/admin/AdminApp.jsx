@@ -1,11 +1,14 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { AskDialog } from "../components/AskDialog.jsx";
 import { Shell } from "../components/Shell.jsx";
 import { TopBar } from "../components/TopBar.jsx";
 import { cx, hiddenIf, Notice } from "../components/ui.jsx";
 import { useBoot } from "../hooks/useBoot.js";
 import { useLiveRefresh } from "../hooks/useLiveRefresh.js";
+import { useSavedState } from "../hooks/useSavedState.js";
 import { useSession } from "../hooks/useSession.js";
 import { api } from "../lib/api.js";
+import { isDialogOpen } from "../lib/dialog.js";
 import { toast, toastError } from "../lib/toast.js";
 import { CredentialsModal } from "./CredentialsModal.jsx";
 import { LinksTab } from "./LinksTab.jsx";
@@ -51,7 +54,8 @@ export function AdminApp({ notice }) {
 
 function Dashboard({ state, session, load }) {
   const { call } = session;
-  const [tab, setTab] = useState("users");
+  const [savedTab, setTab] = useSavedState("tab", "users");
+  const tab = TABS.some(([name]) => name === savedTab) ? savedTab : "users";
   const [log, setLog] = useState({ rows: null, error: "" });
   const [result, setResult] = useState({ open: false, title: "Apex Indexer", body: null });
   const [creds, setCreds] = useState({ open: false, list: [] });
@@ -63,6 +67,7 @@ function Dashboard({ state, session, load }) {
 
   const loadLog = () => call("apexLog").then(r => setLog({ rows: r.rows, error: "" }), err => setLog({ rows: null, error: err.message }));
   const openTab = name => { setTab(name); if (name === "apexlog") loadLog(); };
+  useEffect(() => { if (tab === "apexlog") loadLog(); }, []); // eslint-disable-line react-hooks/exhaustive-deps -- refreshed on the log tab
   const reload = () => load().then(() => (tab === "apexlog" ? loadLog() : undefined));
   const refresh = () => reload().then(() => toast("Up to date"), toastError);
 
@@ -84,7 +89,7 @@ function Dashboard({ state, session, load }) {
   // no refresh while a dropdown or popup is open, a credit number is being typed, or links are being sent
   function isBusy() {
     const a = document.activeElement;
-    return sender.sending.size > 0 || creds.open || result.open || a?.tagName === "SELECT" || (a?.tagName === "INPUT" && !!a.closest("#userBody"));
+    return sender.sending.size > 0 || isDialogOpen() || creds.open || result.open || a?.tagName === "SELECT" || (a?.tagName === "INPUT" && !!a.closest("#userBody"));
   }
   useLiveRefresh({ on: true, role: "admin", session, isBusy, reload });
 
@@ -121,6 +126,7 @@ function Dashboard({ state, session, load }) {
       </main>
       <ResultModal {...result} onClose={() => setResult(r => ({ ...r, open: false }))}
         onOpenLog={() => { setResult(r => ({ ...r, open: false })); openTab("apexlog"); }} />
+      <AskDialog />
       <CredentialsModal {...creds} onClose={() => setCreds(c => ({ ...c, open: false }))} />
     </>
   );

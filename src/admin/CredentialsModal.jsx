@@ -6,7 +6,7 @@ export const credText = u => "User ID: " + u.username + "\nPassword: " + u.passw
 
 export function CredentialsModal({ open, list, onClose }) {
   return (
-    <Modal id="credModal" title="Login details" open={open} footer={<>
+    <Modal id="credModal" title="Login details" open={open} onClose={onClose} footer={<>
       <button type="button" id="copyAllBtn" className="btn ghost" onClick={() => copy(list.map(credText).join("\n\n"))}>Copy all</button>
       <button type="button" id="closeCred" className="btn" onClick={onClose}>Done</button>
     </>}>

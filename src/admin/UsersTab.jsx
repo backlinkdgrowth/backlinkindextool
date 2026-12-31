@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Badge, BusyButton, EmptyRow, Field } from "../components/ui.jsx";
 import { useBusy } from "../hooks/useBusy.js";
 import { copy } from "../lib/browser.js";
+import { ask } from "../lib/dialog.js";
 import { clampCredits, fmt, MAX_CREDITS, num } from "../lib/format.js";
 import { toast } from "../lib/toast.js";
 import { credText } from "./CredentialsModal.jsx";
@@ -22,7 +23,7 @@ export function UsersTab({ state, act, credits, setCredits, showCreds }) {
             value={search} onChange={e => setSearch(e.target.value)} />
         </div>
         <div className="table-wrap">
-          <table>
+          <table className="cards">
             <thead><tr><th>User ID</th><th>Password</th><th>Credits left</th><th>Links submitted</th><th>Status</th><th>Last login</th><th>Actions</th></tr></thead>
             <tbody id="userBody">
               {list.map(u => <UserRow key={u.id} user={u} act={act} showCreds={showCreds} />)}
@@ -70,60 +71,63 @@ function GenerateForm({ act, credits, setCredits, showCreds }) {
   );
 }
 
+// the number typed in the Add and Deduct popups, with the balance it would give
+function checkCredits(text, balance) {
+  const n = Number(text.replace(/[\s,]/g, "") || NaN);
+  if (!Number.isInteger(n) || n < 1) return { error: "Type a whole number, for example 10" };
+  const after = balance(n);
+  if (after < 0) return { error: "That is more than the user has" };
+  if (after > MAX_CREDITS) return { error: "A user can have up to " + num(MAX_CREDITS) + " credits" };
+  return { value: n, hint: <>New balance: <b>{num(after)}</b> credits</> };
+}
+
 function UserRow({ user: u, act, showCreds }) {
   const [showPw, setShowPw] = useState(false);
   const left = clampCredits(u.credits);
+  const [saving, save] = useBusy(); // the credit box is being saved: Add and Deduct wait for the new balance
+  const who = u.label ? u.label + " (" + u.username + ")" : u.username;
 
+  const askPassword = () => ask({ title: "New password", okText: "Create new password", message: <>Create a new password for <b>{who}</b>? The old one stops working.</> });
   async function newPassword() {
-    if (!confirm("Create a new password for " + u.username + "? The old one stops working.")) return;
     const r = await act("updateUser", { id: u.id, newPassword: true });
     if (r?.answer.created) showCreds(r.answer.created);
   }
+  const has = <><b>{who}</b> has <b>{num(left)}</b> credits now.</>;
+  const askAdd = () => ask({ title: "Add credits", okText: "Add credits", message: has, field: {
+    label: "Credits to add", initial: "10", check: text => checkCredits(text, n => left + n)
+  } });
+  // for credits that were given by mistake
+  const askDeduct = () => ask({ title: "Deduct credits", okText: "Deduct credits", message: has, field: {
+    label: "Credits to take away", check: text => checkCredits(text, n => left - n)
+  } });
   async function changeCredits(add) {
     const r = await act("updateUser", { id: u.id, add });
     const now = r?.state.users.find(x => x.id === u.id);
     if (now) toast(u.username + " now has " + num(clampCredits(now.credits)) + " credits");
   }
-  async function addCredits() {
-    const v = prompt("How many credits do you want to add to " + u.username + "?\nThey have " + num(left) + " now.", "10");
-    if (v === null) return;
-    const n = parseInt(v, 10);
-    if (!n) return toast("Type a number of credits", "err");
-    await changeCredits(n);
-  }
-  // for credits that were given by mistake
-  async function deductCredits() {
-    const v = prompt("How many credits do you want to take away from " + u.username + "?\nThey have " + num(left) + " now.", "");
-    if (v === null) return;
-    const n = Number(v.replace(/[\s,]/g, ""));
-    if (!Number.isInteger(n) || n < 1) return toast("Type a whole number of credits, for example 10", "err");
-    if (n > left) return toast(u.username + " only has " + num(left) + " credits", "err");
-    await changeCredits(-n);
-  }
   const toggle = () => act("updateUser", { id: u.id, active: !u.active }, u.username + (u.active ? " disabled" : " enabled"));
-  async function remove() {
-    if (confirm("Delete " + u.username + "? Their submitted links stay in the list.")) await act("deleteUser", { id: u.id }, "User deleted");
-  }
+  const askDelete = () => ask({ title: "Delete user", okText: "Delete user", danger: true, message: <>Delete <b>{who}</b>? Their submitted links stay in the list.</> });
+  const remove = () => act("deleteUser", { id: u.id }, "User deleted");
 
   return (
     <tr data-id={u.id}>
-      <td><div className="mono"><b>{u.username}</b></div>{u.label && <div className="hint">{u.label}</div>}</td>
-      <td><span className="pw"><span className="mono">{showPw ? u.password : "••••••••"}</span>
+      <td data-label="User ID"><div className="mono"><b>{u.username}</b></div>{u.label && <div className="hint">{u.label}</div>}</td>
+      <td data-label="Password"><span className="pw"><span className="mono">{showPw ? u.password : "••••••••"}</span>
         <button type="button" className="btn ghost sm" data-act="show" onClick={() => setShowPw(!showPw)}>{showPw ? "Hide" : "Show"}</button></span></td>
-      <td><div className="credit-cell">
+      <td data-label="Credits left"><div className="credit-cell">
         <CreditInput value={left} label={"Credits of " + u.username}
-          onSave={n => act("updateUser", { id: u.id, credits: n }, u.username + " now has " + num(n) + " credits")} />
-        <BusyButton className="btn ghost sm" data-act="add" title="Add credits to this user" action={addCredits}>+ Add</BusyButton>
-        <BusyButton className="btn ghost sm" data-act="deduct" title="Take credits away from this user" disabled={left === 0} action={deductCredits}>- Deduct</BusyButton>
+          onSave={n => save(() => act("updateUser", { id: u.id, credits: n }, u.username + " now has " + num(n) + " credits"))} />
+        <BusyButton className="btn ghost sm" data-act="add" title="Add credits to this user" disabled={saving} ask={askAdd} action={changeCredits}>+ Add</BusyButton>
+        <BusyButton className="btn ghost sm" data-act="deduct" title="Take credits away from this user" disabled={saving || left === 0} ask={askDeduct} action={n => changeCredits(-n)}>- Deduct</BusyButton>
       </div></td>
-      <td><b>{num(u.used || 0)}</b></td>
-      <td><Badge type={u.active ? "on" : "off"}>{u.active ? "Active" : "Disabled"}</Badge></td>
-      <td className="hint">{fmt(u.lastLogin)}</td>
-      <td><div className="actions">
+      <td data-label="Links"><b>{num(u.used || 0)}</b></td>
+      <td data-label="Status"><Badge type={u.active ? "on" : "off"}>{u.active ? "Active" : "Disabled"}</Badge></td>
+      <td className="hint" data-label="Last login">{fmt(u.lastLogin)}</td>
+      <td data-label="Actions"><div className="actions">
         <button type="button" className="btn ghost sm" data-act="copy" onClick={() => copy(credText(u))}>Copy login</button>
-        <BusyButton className="btn ghost sm" data-act="newpw" action={newPassword}>New password</BusyButton>
+        <BusyButton className="btn ghost sm" data-act="newpw" ask={askPassword} action={newPassword}>New password</BusyButton>
         <BusyButton className="btn ghost sm" data-act="toggle" action={toggle}>{u.active ? "Disable" : "Enable"}</BusyButton>
-        <BusyButton className="btn danger sm" data-act="del" action={remove}>Delete</BusyButton>
+        <BusyButton className="btn danger sm" data-act="del" ask={askDelete} action={remove}>Delete</BusyButton>
       </div></td>
     </tr>
   );
@@ -135,6 +139,7 @@ function CreditInput({ value, label, onSave }) {
 
   async function save() {
     if (draft === null) return;
+    if (!draft.trim()) return setDraft(null); // left empty: keep the old number
     const n = clampCredits(draft);
     if (n !== value) await onSave(n);
     setDraft(null);

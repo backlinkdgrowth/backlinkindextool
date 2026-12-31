@@ -34,19 +34,19 @@ export function LogTab({ log, onRefresh }) {
       </div>
       <p className="sub">Every request the dashboard sent to Apex Indexer or Indica, and the service's own reply. A submit with result SUCCESS is the proof that the service received the link. Indica requests start with "indica". Newest first.</p>
       <div className="table-wrap">
-        <table>
+        <table className="cards">
           <thead><tr><th>Time</th><th>Request</th><th>What was sent</th><th>Result</th><th>Reply</th><th>Details from the service</th></tr></thead>
           <tbody id="logBody">
             {rows.map((x, i) => {
               const good = x.result === "SUCCESS";
               return (
                 <tr key={i}>
-                  <td className="hint" style={{ whiteSpace: "nowrap" }}>{fmt(x.ts)}</td>
-                  <td><b>{x.action}</b></td>
-                  <td className="url" style={{ maxWidth: 320 }}>{x.request || "-"}</td>
-                  <td><Badge type={good ? "on" : "off"}>{good ? "SUCCESS" : "FAILED"}</Badge><div className="hint">HTTP {x.httpCode || "-"}</div></td>
-                  <td>{x.apexMessage || "-"}</td>
-                  <td className="hint" style={{ maxWidth: 360, wordBreak: "break-all" }}>{readableDetails(x.details)}</td>
+                  <td className="hint" data-label="Time" style={{ whiteSpace: "nowrap" }}>{fmt(x.ts)}</td>
+                  <td data-label="Request"><b>{x.action}</b></td>
+                  <td className="url" data-label="Sent" style={{ maxWidth: 320 }}>{x.request || "-"}</td>
+                  <td data-label="Result"><Badge type={good ? "on" : "off"}>{good ? "SUCCESS" : "FAILED"}</Badge><div className="hint">HTTP {x.httpCode || "-"}</div></td>
+                  <td data-label="Reply">{x.apexMessage || "-"}</td>
+                  <td className="hint" data-label="Details" style={{ maxWidth: 360, wordBreak: "break-all" }}>{readableDetails(x.details)}</td>
                 </tr>
               );
             })}

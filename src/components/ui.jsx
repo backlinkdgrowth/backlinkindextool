@@ -1,5 +1,6 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { useBusy } from "../hooks/useBusy.js";
+import { useModalFocus } from "../hooks/useModalFocus.js";
 import { snapshot, subscribe } from "../lib/toast.js";
 
 export const cx = (...names) => names.filter(Boolean).join(" ");
@@ -7,11 +8,16 @@ export const hiddenIf = (hide, name) => cx(name, hide && "hidden");
 
 // a button that is locked and says "Please wait..." while its request runs, so nothing is sent twice.
 // Give it `busy` when a form runs the request, or `action` to run the request itself.
-export function BusyButton({ busy, action, waitText = "Please wait...", disabled, type = "button", className = "btn", children, ...rest }) {
+// `ask` opens a question first: action(answer) only runs when it is not cancelled (null).
+export function BusyButton({ busy, ask, action, waitText = "Please wait...", disabled, type = "button", className = "btn", children, ...rest }) {
   const [running, run] = useBusy();
   const wait = busy || running;
+  async function click() {
+    const reply = ask ? await ask() : undefined;
+    if (reply !== null) run(() => action(reply));
+  }
   return (
-    <button type={type} className={className} disabled={disabled || wait} onClick={action && (() => run(action))} {...rest}>
+    <button type={type} className={className} disabled={disabled || wait} onClick={action && click} {...rest}>
       {wait ? waitText : children}
     </button>
   );
@@ -39,10 +45,11 @@ export function TriCheckbox({ some, checked, ...rest }) {
   return <input ref={ref} type="checkbox" checked={checked} {...rest} />;
 }
 
-export function Modal({ id, title, titleId, open, footer, children }) {
+export function Modal({ id, title, titleId, open, onClose, footer, children }) {
+  const box = useModalFocus(open, onClose);
   return (
     <div id={id} className={hiddenIf(!open, "modal")} role="dialog" aria-modal="true" aria-label={title}>
-      <div className="box">
+      <div className="box" ref={box}>
         <h3 id={titleId}>{title}</h3>
         {children}
         <div className="foot">{footer}</div>

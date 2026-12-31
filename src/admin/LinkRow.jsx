@@ -3,29 +3,29 @@ import { usePending } from "../hooks/usePending.js";
 import { fmt } from "../lib/format.js";
 import { googleCheckUrl, STATUSES } from "../lib/links.js";
 
-export function LinkRow({ link: s, userName, number, wait, service, sending, picked, answer, onPick, onSend, onVerify, onRemove, onStatus }) {
+export function LinkRow({ link: s, userName, number, wait, service, sending, picked, answer, onPick, onSend, onVerify, askRemove, onRemove, onStatus }) {
   const [status, saveStatus] = usePending(s.status);
   return (
     <tr data-id={s.id} className={picked ? "picked" : undefined}>
-      <td><input type="checkbox" data-act="pick" checked={picked} disabled={sending || wait > 0} onChange={e => onPick(e.target.checked)}
+      <td data-label="Select"><input type="checkbox" data-act="pick" checked={picked} disabled={sending || wait > 0} onChange={e => onPick(e.target.checked)}
         title="Tick to submit this link for indexing" aria-label={"Select " + s.url} /></td>
-      <td>{number}</td>
-      <td><div className="mono">{s.username}</div>{userName && <div className="hint">{userName}</div>}</td>
-      <td className="url"><a href={s.url} target="_blank" rel="noopener">{s.url}</a><div>
+      <td className="no-phone">{number}</td>
+      <td data-label="User"><div className="mono">{s.username}</div>{userName && <div className="hint">{userName}</div>}</td>
+      <td className="url" data-label="URL"><a href={s.url} target="_blank" rel="noopener">{s.url}</a><div>
         <span className={cx("sub-count", !s.submitCount && "zero")} title="Times this link was submitted for indexing">
           {"Submitted " + (s.submitCount || 0) + (Number(s.submitCount) === 1 ? " time" : " times")}</span></div></td>
-      <td className="hint">{fmt(s.ts)}</td>
-      <td><select className="input" style={{ width: 120, padding: "5px 8px" }} data-act="status" aria-label="Status" value={status}
+      <td className="hint" data-label="Submitted">{fmt(s.ts)}</td>
+      <td data-label="Status"><select className="input" style={{ width: 120, padding: "5px 8px" }} data-act="status" aria-label="Status" value={status}
         onChange={e => { const v = e.target.value; e.target.blur(); saveStatus(v, () => onStatus(v)); }}>
         {STATUSES.map(x => <option key={x}>{x}</option>)}
       </select></td>
-      <td><a className="btn ghost sm" data-act="google" href={googleCheckUrl(s.url)} target="_blank" rel="noopener noreferrer"
+      <td data-label="Google check"><a className="btn ghost sm" data-act="google" href={googleCheckUrl(s.url)} target="_blank" rel="noopener noreferrer"
         title="Searches Google for site: and this link. If the page shows up, it is indexed.">Check</a></td>
-      <td style={{ minWidth: 170 }}>
+      <td data-label="Indexing" style={{ minWidth: 170 }}>
         {sending ? <Badge type="Pending">Submitting to {service.name}...</Badge>
           : <IndexingCell s={s} wait={wait} service={service} answer={answer} onSend={onSend} onVerify={onVerify} />}
       </td>
-      <td><BusyButton className="btn danger sm" data-act="dellink" action={onRemove}>Remove</BusyButton></td>
+      <td data-label="Remove"><BusyButton className="btn danger sm" data-act="dellink" ask={askRemove} action={onRemove}>Remove</BusyButton></td>
     </tr>
   );
 }

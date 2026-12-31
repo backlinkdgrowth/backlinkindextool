@@ -1,22 +1,23 @@
-import { useEffect, useMemo, useReducer, useState } from "react";
+import { useEffect, useMemo, useReducer } from "react";
 import { Pager } from "../components/Pager.jsx";
 import { SearchRow } from "../components/SearchRow.jsx";
 import { StatusFilter } from "../components/StatusFilter.jsx";
 import { BusyButton, EmptyRow, hiddenIf, Notice, TriCheckbox } from "../components/ui.jsx";
-import { download } from "../lib/browser.js";
+import { ask } from "../lib/dialog.js";
+import { useSavedState } from "../hooks/useSavedState.js";
 import { plural } from "../lib/format.js";
 import { pageOf, searchLinks } from "../lib/links.js";
 import { toast, toastError } from "../lib/toast.js";
 import { LinkRow } from "./LinkRow.jsx";
-import { linksCsv } from "./linksCsv.js";
+import { downloadLinks } from "./linksCsv.js";
 import { VerifyResult } from "./ResultModal.jsx";
 import { secondsToWait } from "./service.js";
 
 const NO_FILTERS = { user: "", status: "", date: "", search: "" };
 
 export function LinksTab({ state, service, call, load, act, sender, onRefresh, showResult }) {
-  const [filters, setFilters] = useState(NO_FILTERS);
-  const [page, setPage] = useState(1);
+  const [filters, setFilters] = useSavedState("filters", NO_FILTERS);
+  const [page, setPage] = useSavedState("page", 1);
   const change = part => { setFilters(f => ({ ...f, ...part })); setPage(1); };
 
   const user = state.users.some(u => u.id === filters.user) ? filters.user : ""; // the user may have been deleted
@@ -43,13 +44,17 @@ export function LinksTab({ state, service, call, load, act, sender, onRefresh, s
     const ids = state.links.filter(s => selected.has(s.id) && !sending.has(s.id) && !secondsToWait(s, state)).map(s => s.id);
     if (!ids.length) return toast("Tick the links you want to submit first", "err");
     const price = plural(ids.length * service.perLink, service.name + " credit");
-    if (confirm(`Submit ${plural(ids.length, "link")} to ${service.full} for indexing? This uses ${price} (you have ${service.credits || 0}).`)) send(ids);
+    const yes = await ask({ title: "Submit for indexing", okText: "Submit " + plural(ids.length, "link"),
+      message: <>Submit <b>{plural(ids.length, "link")}</b> to {service.full}? This uses <b>{price}</b> (you have {service.credits || 0}).</> });
+    if (yes) send(ids);
   }
-  async function markPage() {
+  async function askMarkPage() {
     const ids = view.rows.map(s => s.id);
-    if (!ids.length) return toast("No links shown", "err");
-    if (confirm("Mark " + plural(ids.length, "link") + " as Indexed?")) await act("setLinkStatus", { ids, status: "Indexed" }, plural(ids.length, "link") + " marked Indexed");
+    if (!ids.length) { toast("No links shown", "err"); return null; }
+    const yes = await ask({ title: "Mark as Indexed", okText: "Mark as Indexed", message: <>Mark the <b>{plural(ids.length, "link")}</b> on this page as Indexed?</> });
+    return yes && ids;
   }
+  const markPage = ids => act("setLinkStatus", { ids, status: "Indexed" }, plural(ids.length, "link") + " marked Indexed");
   async function checkApex() {
     const ids = found.filter(s => s.trackingId).map(s => s.id);
     if (!ids.length) return toast("None of the links shown have been sent to Apex yet", "err");
@@ -63,12 +68,14 @@ export function LinksTab({ state, service, call, load, act, sender, onRefresh, s
       await load();
     } catch (err) { toastError(err); }
   }
+  const askRemove = link => ask({ title: "Remove link", okText: "Remove link", danger: true, message: <>
+    Remove this link?<br /><span className="mono">{link.url}</span><br />
+    {link.submitCount ? "It was already sent for indexing, so the user does not get the credit back." : "It was never sent for indexing, so the user gets 1 credit back."}
+  </> });
   async function remove(link) {
-    if (!confirm("Remove this link?" + (link.submitCount ? " It was already sent for indexing, so the user does not get the credit back." : " It was never sent for indexing, so the user gets 1 credit back."))) return;
     const r = (await act("deleteLink", { id: link.id }))?.answer;
     if (r) toast(r.refunded ? "Link removed, 1 credit given back" : "Link removed");
   }
-  const exportCsv = () => download("submitted-links-" + state.today + ".csv", "\ufeff" + linksCsv(found), "text/csv");
 
   return (
     <>
@@ -83,10 +90,10 @@ export function LinksTab({ state, service, call, load, act, sender, onRefresh, s
           <StatusFilter value={status} onChange={v => change({ status: v })} />
           <input id="fDate" className="input" type="date" aria-label="Date" value={date} onChange={e => change({ date: e.target.value })} />
           <BusyButton id="refreshBtn" className="btn ghost" action={onRefresh}>Refresh</BusyButton>
-          <BusyButton id="bulkBtn" className="btn ghost" action={markPage}>Mark this page as Indexed</BusyButton>
+          <BusyButton id="bulkBtn" className="btn ghost" ask={askMarkPage} action={markPage}>Mark this page as Indexed</BusyButton>
           <BusyButton id="apexCheckBtn" className={hiddenIf(service.id !== "apex", "btn ghost")} disabled={!state.apex.hasKey} action={checkApex}
             title="Gets the latest Apex status for all links that match the search and filters">Check Apex status</BusyButton>
-          <button type="button" id="csvBtn" className="btn ghost" onClick={exportCsv}>Export CSV</button>
+          <button type="button" id="csvBtn" className="btn ghost" onClick={() => downloadLinks(found, state.today)}>Export CSV</button>
         </div>
       </div>
       <SearchRow value={search} onChange={v => change({ search: v })} onSearch={() => setPage(1)} onClear={() => change(NO_FILTERS)} />
@@ -101,7 +108,7 @@ export function LinksTab({ state, service, call, load, act, sender, onRefresh, s
         </button>
       </div>
       <div className="table-wrap">
-        <table>
+        <table className="cards">
           <thead><tr>
             <th style={{ width: 34 }}><TriCheckbox id="selAllHead" title="Select all links on this page" aria-label="Select all links on this page" {...selectAll} /></th>
             <th>#</th><th>User</th><th>URL</th><th>Submitted</th><th>Status</th><th>Google check</th><th id="thIdx">Indexing ({service.name} API)</th><th />
@@ -110,7 +117,7 @@ export function LinksTab({ state, service, call, load, act, sender, onRefresh, s
             {view.rows.map((s, i) => (
               <LinkRow key={s.id} link={s} userName={names.get(s.userId)} number={view.start + i + 1} wait={waits[i]} service={service}
                 sending={sending.has(s.id)} picked={selected.has(s.id)} answer={sender.answers[s.id]}
-                onPick={on => tick([s.id], on)} onSend={() => send([s.id])} onVerify={() => verify(s)} onRemove={() => remove(s)}
+                onPick={on => tick([s.id], on)} onSend={() => send([s.id])} onVerify={() => verify(s)} askRemove={() => askRemove(s)} onRemove={() => remove(s)}
                 onStatus={value => act("setLinkStatus", { ids: [s.id], status: value }, "Status saved")} />
             ))}
             {!view.rows.length && <EmptyRow cols={9}>No links match your search or filters.</EmptyRow>}

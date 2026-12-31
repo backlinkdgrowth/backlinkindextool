@@ -9,6 +9,7 @@ import { api } from "../lib/api.js";
 import { toast, toastError } from "../lib/toast.js";
 import { CreditMeter } from "./CreditMeter.jsx";
 import { History } from "./History.jsx";
+import { IdleWarning } from "./IdleWarning.jsx";
 import { SubmitLinks } from "./SubmitLinks.jsx";
 
 export function UserApp({ notice }) {
@@ -23,7 +24,7 @@ export function UserApp({ notice }) {
   const { call } = session;
   const reload = useCallback(() => call("me").then(setData), [call]);
   const bootMsg = useBoot(hasToken && !expired, reload);
-  useIdleLogout(hasToken || !!data, session.logout);
+  const idle = useIdleLogout(hasToken || !!data, session.logout);
 
   // admin changes to credits or link status show up by themselves
   useLiveRefresh({ on: !!data, role: "user", session, isBusy: () => submitting, reload });
@@ -68,6 +69,7 @@ export function UserApp({ notice }) {
           </div>
           <History data={data} page={page} setPage={setPage} />
         </main>
+        <IdleWarning {...idle} onLogout={session.logout} />
       </>}
     </Shell>
   );
