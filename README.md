@@ -36,7 +36,7 @@ does not work.
     public/config.js      Google Apps Script URL
     src/styles.css        design
     src/lib/              requests to the Google Sheet, sign-in, search, dates
-    src/hooks/            session, 2-second live refresh, "please wait" states
+    src/hooks/            session, 2-second live refresh, 30-minute auto log out (useIdleLogout.js)
     src/components/       parts used by both dashboards
     src/user/             user dashboard
     src/admin/            admin dashboard (one file per tab)

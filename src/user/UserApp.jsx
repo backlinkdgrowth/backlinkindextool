@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import { Shell } from "../components/Shell.jsx";
 import { TopBar } from "../components/TopBar.jsx";
 import { useBoot } from "../hooks/useBoot.js";
+import { isIdle, markActive, useIdleLogout } from "../hooks/useIdleLogout.js";
 import { useLiveRefresh } from "../hooks/useLiveRefresh.js";
 import { useSession } from "../hooks/useSession.js";
 import { api } from "../lib/api.js";
@@ -18,14 +19,16 @@ export function UserApp({ notice }) {
   const [hasToken] = useState(() => !!session.token.current);
   const screen = data ? "app" : hasToken ? "boot" : "login";
 
+  const [expired] = useState(() => hasToken && isIdle()); // opened again after a long break
   const { call } = session;
   const reload = useCallback(() => call("me").then(setData), [call]);
-  const bootMsg = useBoot(hasToken, reload);
+  const bootMsg = useBoot(hasToken && !expired, reload);
+  useIdleLogout(hasToken || !!data, session.logout);
 
   // admin changes to credits or link status show up by themselves
   useLiveRefresh({ on: !!data, role: "user", session, isBusy: () => submitting, reload });
 
-  const login = (username, password) => api("userLogin", { username, password }).then(r => { session.save(r.token); setData(r); });
+  const login = (username, password) => api("userLogin", { username, password }).then(r => { markActive(); session.save(r.token); setData(r); });
   const refresh = () => reload().then(() => toast("Up to date"), toastError);
 
   async function submit(urls) {

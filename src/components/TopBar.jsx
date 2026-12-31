@@ -8,7 +8,7 @@ export function TopBar({ logo, name, refreshId, onRefresh, onLogout, children })
       {children}
       <span className="hint" style={{ fontWeight: 600 }} title="This page checks for changes every 2 seconds and updates by itself">● Live</span>
       <BusyButton id={refreshId} className="btn ghost sm" action={onRefresh}>Refresh</BusyButton>
-      <BusyButton id="logoutBtn" className="btn ghost sm" waitText="Logging out..." action={onLogout}>Log out</BusyButton>
+      <BusyButton id="logoutBtn" className="btn ghost sm" waitText="Logging out..." action={() => onLogout()}>Log out</BusyButton>
     </div></header>
   );
 }

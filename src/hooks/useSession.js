@@ -13,10 +13,11 @@ export function useSession(role) {
   // session ended on the server (disabled, new password, deleted): clear everything and show the login page
   const end = useCallback(msg => { token.current = ""; signOut(role, "", msg); }, [role]);
 
-  const logout = useCallback(() => {
+  const logout = useCallback((msg = "You have been logged out.") => {
     const t = token.current;
+    if (!t) return; // already logging out
     token.current = ""; // stops the live refresh
-    return signOut(role, t, "You have been logged out.");
+    return signOut(role, t, msg);
   }, [role]);
 
   const call = useCallback((action, data) => api(action, data, token.current).catch(err => {
