@@ -15,7 +15,7 @@ import { secondsToWait } from "./service.js";
 
 const NO_FILTERS = { user: "", status: "", date: "", search: "" };
 
-export function LinksTab({ state, service, call, load, act, sender, onRefresh, showResult }) {
+export function LinksTab({ state, service, call, load, act, sender, remover, onRefresh, showResult }) {
   const [filters, setFilters] = useSavedState("filters", NO_FILTERS);
   const [page, setPage] = useSavedState("page", 1);
   const change = part => { setFilters(f => ({ ...f, ...part })); setPage(1); };
@@ -29,6 +29,7 @@ export function LinksTab({ state, service, call, load, act, sender, onRefresh, s
 
   const names = useMemo(() => new Map(state.users.map(u => [u.id, u.label])), [state.users]);
   const { selected, sending, tick, send } = sender;
+  const { progress } = remover;
   const waits = view.rows.map(s => secondsToWait(s, state));
   const eligible = view.rows.filter((s, i) => !waits[i] && !sending.has(s.id));
   useCountdown(waits.some(Boolean));
@@ -47,6 +48,18 @@ export function LinksTab({ state, service, call, load, act, sender, onRefresh, s
     const yes = await ask({ title: "Submit for indexing", okText: "Submit " + plural(ids.length, "link"),
       message: <>Submit <b>{plural(ids.length, "link")}</b> to {service.full}? This uses <b>{price}</b> (you have {service.credits || 0}).</> });
     if (yes) send(ids);
+  }
+  async function deleteSelected() {
+    const links = state.links.filter(s => selected.has(s.id));
+    const shown = new Set(found.map(s => s.id)), hidden = links.filter(s => !shown.has(s.id)).length;
+    const unsent = links.filter(s => !s.submitCount).length, count = plural(links.length, "link");
+    const yes = await ask({ title: "Delete selected links", okText: "Delete " + count, danger: true, message: <>
+      Delete <b>{count}</b> from the dashboard? The users will not see them any more either.
+      {hidden > 0 && <><br /><b>{hidden} of them {hidden === 1 ? "is" : "are"} not shown with your current search or filters.</b></>}
+      <br />{unsent ? plural(unsent, "link") + " never sent for indexing: 1 credit each goes back to the user." : "All were already sent for indexing, so no credits are given back."}
+      <br />A copy stays in the DeletedLinks tab of your Google Sheet.
+    </> });
+    if (yes) remover.remove(links.map(s => s.id));
   }
   async function askMarkPage() {
     const ids = view.rows.map(s => s.id);
@@ -102,12 +115,16 @@ export function LinksTab({ state, service, call, load, act, sender, onRefresh, s
         <label className="bulk-all"><TriCheckbox id="selAll" {...selectAll} /> Select all links on this page</label>
         <span id="selCount" className="hint">{n ? `${plural(n, "link")} selected (${cost})` : "No links selected"}</span>
         <div className="spacer" />
-        <button type="button" id="apexSendBtn" className="btn" disabled={!n || !service.hasKey || sending.size > 0} onClick={sendSelected}
+        <button type="button" id="apexSendBtn" className="btn" disabled={!n || !service.hasKey || sending.size > 0 || !!progress} onClick={sendSelected}
           title={service.hasKey ? "Sends with " + service.full : "Add your " + service.full + " API key under Settings first"}>
           {sending.size > 1 ? "Submitting " + sending.size + " links..." : "Submit selected for indexing" + (n ? " (" + n + ")" : "")}
         </button>
+        <button type="button" id="bulkDeleteBtn" className="btn danger" disabled={!n || sending.size > 0 || !!progress} onClick={deleteSelected}>
+          {progress ? `Deleting ${progress.done} of ${progress.total}...` : "Delete selected" + (n ? " (" + n + ")" : "")}
+        </button>
+        {progress && <button type="button" id="bulkStopBtn" className="btn ghost" disabled={progress.stopping} onClick={remover.stop}>{progress.stopping ? "Stopping..." : "Stop"}</button>}
       </div>
-      <div className="table-wrap">
+      <div className="table-wrap" inert={!!progress}>
         <table className="cards">
           <thead><tr>
             <th style={{ width: 34 }}><TriCheckbox id="selAllHead" title="Select all links on this page" aria-label="Select all links on this page" {...selectAll} /></th>

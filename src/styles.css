@@ -164,6 +164,7 @@ td .mono, .mono { font-family: Consolas, "Courier New", monospace; font-size: 13
 
 /* ---------- bulk indexing bar and per-link result ---------- */
 .bulk-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 14px; margin-bottom: 14px; background: var(--soft); border: 1px solid var(--line); border-radius: 10px; }
+.table-wrap[inert] { opacity: .55; }
 .bulk-bar .spacer { flex: 1; }
 .bulk-all { display: flex; align-items: center; gap: 8px; font-weight: 600; cursor: pointer; }
 .apex-res { margin-top: 6px; font-size: 12px; font-weight: 600; word-break: break-word; }

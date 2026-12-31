@@ -17,6 +17,7 @@ import { ResultModal } from "./ResultModal.jsx";
 import { currentService, withDefaults } from "./service.js";
 import { SettingsTab } from "./SettingsTab.jsx";
 import { Stats } from "./Stats.jsx";
+import { useLinkRemover } from "./useLinkRemover.js";
 import { useLinkSender } from "./useLinkSender.jsx";
 import { UsersTab } from "./UsersTab.jsx";
 
@@ -64,6 +65,7 @@ function Dashboard({ state, session, load }) {
   const service = currentService(state);
   const showResult = (title, body) => setResult({ open: true, title, body });
   const sender = useLinkSender({ state, service, call, load, showResult });
+  const remover = useLinkRemover({ call, load });
 
   const loadLog = () => call("apexLog").then(r => setLog({ rows: r.rows, error: "" }), err => setLog({ rows: null, error: err.message }));
   const openTab = name => { setTab(name); if (name === "apexlog") loadLog(); };
@@ -86,10 +88,10 @@ function Dashboard({ state, session, load }) {
     }
   };
 
-  // no refresh while a dropdown or popup is open, a credit number is being typed, or links are being sent
+  // no refresh while a dropdown or popup is open, a credit number is being typed, or links are being sent or deleted
   function isBusy() {
     const a = document.activeElement;
-    return sender.sending.size > 0 || isDialogOpen() || creds.open || result.open || a?.tagName === "SELECT" || (a?.tagName === "INPUT" && !!a.closest("#userBody"));
+    return sender.sending.size > 0 || !!remover.progress || isDialogOpen() || creds.open || result.open || a?.tagName === "SELECT" || (a?.tagName === "INPUT" && !!a.closest("#userBody"));
   }
   useLiveRefresh({ on: true, role: "admin", session, isBusy, reload });
 
@@ -115,7 +117,7 @@ function Dashboard({ state, session, load }) {
           <UsersTab {...shared} credits={newUserCredits} setCredits={setNewUserCredits} showCreds={list => setCreds({ open: true, list })} />
         </section>
         <section id="tab-links" className={hiddenIf(tab !== "links", "card")}>
-          <LinksTab {...shared} sender={sender} onRefresh={refresh} showResult={showResult} />
+          <LinksTab {...shared} sender={sender} remover={remover} onRefresh={refresh} showResult={showResult} />
         </section>
         <section id="tab-apexlog" className={hiddenIf(tab !== "apexlog", "card")}>
           <LogTab log={log} onRefresh={loadLog} />
