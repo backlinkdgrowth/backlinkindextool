@@ -11,7 +11,7 @@ import { toast, toastError } from "../lib/toast.js";
 import { LinkRow } from "./LinkRow.jsx";
 import { downloadLinks } from "./linksCsv.js";
 import { VerifyResult } from "./ResultModal.jsx";
-import { secondsToWait } from "./service.js";
+import { refundsCredits, secondsToWait } from "./service.js";
 
 const NO_FILTERS = { user: "", status: "", date: "", search: "" };
 
@@ -56,7 +56,7 @@ export function LinksTab({ state, service, call, load, act, sender, remover, onR
     const yes = await ask({ title: "Delete selected links", okText: "Delete " + count, danger: true, message: <>
       Delete <b>{count}</b> from the dashboard? The users will not see them any more either.
       {hidden > 0 && <><br /><b>{hidden} of them {hidden === 1 ? "is" : "are"} not shown with your current search or filters.</b></>}
-      <br />{unsent ? plural(unsent, "link") + " never sent for indexing: 1 credit each goes back to the user." : "All were already sent for indexing, so no credits are given back."}
+      <br />{refundsCredits(state) && unsent ? plural(unsent, "link") + " never sent for indexing: 1 credit each goes back to the user." : "No credits are given back to the users."}
       <br />A copy stays in the DeletedLinks tab of your Google Sheet.
     </> });
     if (yes) remover.remove(links.map(s => s.id));
@@ -83,7 +83,7 @@ export function LinksTab({ state, service, call, load, act, sender, remover, onR
   }
   const askRemove = link => ask({ title: "Remove link", okText: "Remove link", danger: true, message: <>
     Remove this link?<br /><span className="mono">{link.url}</span><br />
-    {link.submitCount ? "It was already sent for indexing, so the user does not get the credit back." : "It was never sent for indexing, so the user gets 1 credit back."}
+    {refundsCredits(state) && !link.submitCount ? "It was never sent for indexing, so the user gets 1 credit back." : "The user does not get the credit back."}
   </> });
   async function remove(link) {
     const r = (await act("deleteLink", { id: link.id }))?.answer;

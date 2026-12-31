@@ -4,6 +4,9 @@ export const viaName = v => (v === "indica" ? "Indica" : "Apex");
 export const viaFullName = v => (v === "indica" ? "Indica" : "Apex Indexer");
 
 // the deployed Google Script must be the latest Code.gs, or features are missing
+// before version 13 the script gave the credit back when a link that was never sent was deleted
+export const refundsCredits = s => Number(s.version) < 13;
+
 export const isOldScript = s => !s.version || Number(s.version) < 11 || !s.apex || !s.indica;
 
 export const withDefaults = s => ({

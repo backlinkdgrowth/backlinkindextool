@@ -6,7 +6,7 @@ const gone = err => err.message === "Link not found."; // already deleted, for e
 const creditText = n => (n ? ", " + plural(n, "credit") + " given back" : "");
 const pause = ms => new Promise(r => setTimeout(r, ms));
 
-// Deletes many links. The sheet saves a copy of each link and gives back its credit.
+// Deletes many links. The sheet saves a copy of each link. (Code.gs 12 and older also gave credits back.)
 // Code.gs 12 and newer does it in one step. With an older script there is one request per link:
 // if something goes wrong halfway, the links that are left stay in the list, still ticked.
 export function useLinkRemover({ state, call, load }) {
