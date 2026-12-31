@@ -120,9 +120,9 @@ export function LinksTab({ state, service, call, load, act, sender, remover, onR
           {sending.size > 1 ? "Submitting " + sending.size + " links..." : "Submit selected for indexing" + (n ? " (" + n + ")" : "")}
         </button>
         <button type="button" id="bulkDeleteBtn" className="btn danger" disabled={!n || sending.size > 0 || !!progress} onClick={deleteSelected}>
-          {progress ? `Deleting ${progress.done} of ${progress.total}...` : "Delete selected" + (n ? " (" + n + ")" : "")}
+          {progress ? "Deleting " + (progress.done === undefined ? plural(progress.total, "link") : progress.done + " of " + progress.total) + "..." : "Delete selected" + (n ? " (" + n + ")" : "")}
         </button>
-        {progress && <button type="button" id="bulkStopBtn" className="btn ghost" disabled={progress.stopping} onClick={remover.stop}>{progress.stopping ? "Stopping..." : "Stop"}</button>}
+        {progress?.done !== undefined && <button type="button" id="bulkStopBtn" className="btn ghost" disabled={progress.stopping} onClick={remover.stop}>{progress.stopping ? "Stopping..." : "Stop"}</button>}
       </div>
       <div className="table-wrap" inert={!!progress}>
         <table className="cards">

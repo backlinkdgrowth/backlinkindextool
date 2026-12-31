@@ -65,7 +65,7 @@ function Dashboard({ state, session, load }) {
   const service = currentService(state);
   const showResult = (title, body) => setResult({ open: true, title, body });
   const sender = useLinkSender({ state, service, call, load, showResult });
-  const remover = useLinkRemover({ call, load });
+  const remover = useLinkRemover({ state, call, load });
 
   const loadLog = () => call("apexLog").then(r => setLog({ rows: r.rows, error: "" }), err => setLog({ rows: null, error: err.message }));
   const openTab = name => { setTab(name); if (name === "apexlog") loadLog(); };
