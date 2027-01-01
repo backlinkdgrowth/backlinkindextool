@@ -63,7 +63,6 @@ export function UserApp({ notice }) {
     <Shell screen={screen} logo="L" title="Link Indexing" bootMsg={bootMsg} login={{
       intro: "Sign in with the User ID and password given by your admin.",
       userLabel: "User ID", placeholder: "user_xxxxxx", ids: ["lu", "lp"], notice, onLogin: login,
-      footNote: "For security, your IP address, device and approximate location are recorded when you sign in.",
       setupText: "This dashboard is not connected yet. Ask your admin to finish the Google Sheets setup."
     }}>
       {data && <>
