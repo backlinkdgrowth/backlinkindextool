@@ -3,7 +3,7 @@ import { BusyButton, Field, Notice } from "./ui.jsx";
 import { useBusy } from "../hooks/useBusy.js";
 
 // ids: the ids of the two boxes. onLogin(username, password) returns a promise.
-export function LoginView({ logo, title, intro, userLabel, placeholder, ids, setupText, notice, onLogin }) {
+export function LoginView({ logo, title, intro, userLabel, placeholder, ids, setupText, notice, footNote, onLogin }) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState(notice);
@@ -29,6 +29,7 @@ export function LoginView({ logo, title, intro, userLabel, placeholder, ids, set
       <div id="loginErr" className="form-error">{error}</div>
       {!window.LIX_API_URL && <Notice type="warn" id="setupNote">{setupText}</Notice>}
       <BusyButton type="submit" className="btn block" busy={busy}>Sign in</BusyButton>
+      {footNote && <div id="loginFoot" className="hint" style={{ marginTop: 14 }}>{footNote}</div>}
     </form>
   );
 }

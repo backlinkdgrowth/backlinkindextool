@@ -7,10 +7,19 @@ import { useLiveRefresh } from "../hooks/useLiveRefresh.js";
 import { useSession } from "../hooks/useSession.js";
 import { api } from "../lib/api.js";
 import { toast, toastError } from "../lib/toast.js";
+import { deviceInfo, ipInfo } from "../lib/visitor.js";
 import { CreditMeter } from "./CreditMeter.jsx";
 import { History } from "./History.jsx";
 import { IdleWarning } from "./IdleWarning.jsx";
 import { SubmitLinks } from "./SubmitLinks.jsx";
+
+// adds the IP address and location to the sign-in the sheet just recorded. Runs in the background and
+// never shows an error: the user is already in. (api, not call: a failure here must not sign anyone out)
+async function reportLogin({ loginId, token }) {
+  if (!loginId) return; // Code.gs before version 14 does not record logins
+  const info = await ipInfo();
+  if (info) await api("loginInfo", { loginId, ...info }, token).catch(() => {});
+}
 
 export function UserApp({ notice }) {
   const session = useSession("user");
@@ -29,7 +38,11 @@ export function UserApp({ notice }) {
   // admin changes to credits or link status show up by themselves
   useLiveRefresh({ on: !!data, role: "user", session, isBusy: () => submitting, reload });
 
-  const login = (username, password) => api("userLogin", { username, password }).then(r => { markActive(); session.save(r.token); setData(r); });
+  const login = async (username, password) => {
+    const r = await api("userLogin", { username, password, ...await deviceInfo() });
+    markActive(); session.save(r.token); setData(r);
+    reportLogin(r);
+  };
   const refresh = () => reload().then(() => toast("Up to date"), toastError);
 
   async function submit(urls) {
@@ -50,6 +63,7 @@ export function UserApp({ notice }) {
     <Shell screen={screen} logo="L" title="Link Indexing" bootMsg={bootMsg} login={{
       intro: "Sign in with the User ID and password given by your admin.",
       userLabel: "User ID", placeholder: "user_xxxxxx", ids: ["lu", "lp"], notice, onLogin: login,
+      footNote: "For security, your IP address, device and approximate location are recorded when you sign in.",
       setupText: "This dashboard is not connected yet. Ask your admin to finish the Google Sheets setup."
     }}>
       {data && <>

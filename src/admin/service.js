@@ -7,6 +7,9 @@ export const viaFullName = v => (v === "indica" ? "Indica" : "Apex Indexer");
 // before version 13 the script gave the credit back when a link that was never sent was deleted
 export const refundsCredits = s => Number(s.version) < 13;
 
+// version 14 records the IP address, device and location of every user login
+export const recordsLogins = s => Number(s.version) >= 14;
+
 export const isOldScript = s => !s.version || Number(s.version) < 11 || !s.apex || !s.indica;
 
 export const withDefaults = s => ({

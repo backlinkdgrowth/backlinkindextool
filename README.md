@@ -1,7 +1,7 @@
 # Link Indexing Dashboards (React)
 
 The React version of the Link Indexing dashboards (github.com/backlinkdgrowth/indexingtool).
-Same pages, same design, same Google Sheet. `Code.gs` does not change.
+Same pages, same design, same Google Sheet. The User logins tab needs `Code.gs` version 14 or newer.
 
 - User dashboard: `user.html` (`index.html` opens it)
 - Admin dashboard: `admin.html`
@@ -39,4 +39,5 @@ does not work.
     src/hooks/            session, 2-second live refresh, 30-minute auto log out (useIdleLogout.js)
     src/components/       parts used by both dashboards
     src/user/             user dashboard
+    src/lib/visitor.js    device, IP address and location of a login (from ipwho.is, or geojs.io when that fails)
     src/admin/            admin dashboard (one file per tab)

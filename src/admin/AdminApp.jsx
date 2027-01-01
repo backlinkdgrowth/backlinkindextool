@@ -12,16 +12,17 @@ import { isDialogOpen } from "../lib/dialog.js";
 import { toast, toastError } from "../lib/toast.js";
 import { CredentialsModal } from "./CredentialsModal.jsx";
 import { LinksTab } from "./LinksTab.jsx";
+import { LoginsTab } from "./LoginsTab.jsx";
 import { LogTab } from "./LogTab.jsx";
 import { ResultModal } from "./ResultModal.jsx";
-import { currentService, withDefaults } from "./service.js";
+import { currentService, recordsLogins, withDefaults } from "./service.js";
 import { SettingsTab } from "./SettingsTab.jsx";
 import { Stats } from "./Stats.jsx";
 import { useLinkRemover } from "./useLinkRemover.js";
 import { useLinkSender } from "./useLinkSender.jsx";
 import { UsersTab } from "./UsersTab.jsx";
 
-const TABS = [["users", "Users"], ["links", "Submitted links"], ["apexlog", "API log"], ["settings", "Settings"]];
+const TABS = [["users", "Users"], ["links", "Submitted links"], ["logins", "User logins"], ["apexlog", "API log"], ["settings", "Settings"]];
 
 export function AdminApp({ notice }) {
   const session = useSession("admin");
@@ -58,6 +59,7 @@ function Dashboard({ state, session, load }) {
   const [savedTab, setTab] = useSavedState("tab", "users");
   const tab = TABS.some(([name]) => name === savedTab) ? savedTab : "users";
   const [log, setLog] = useState({ rows: null, error: "" });
+  const [logins, setLogins] = useState({ rows: null, error: "" });
   const [result, setResult] = useState({ open: false, title: "Apex Indexer", body: null });
   const [creds, setCreds] = useState({ open: false, list: [] });
   const [newUserCredits, setNewUserCredits] = useState(state.defaultCredits);
@@ -68,9 +70,14 @@ function Dashboard({ state, session, load }) {
   const remover = useLinkRemover({ state, call, load });
 
   const loadLog = () => call("apexLog").then(r => setLog({ rows: r.rows, error: "" }), err => setLog({ rows: null, error: err.message }));
-  const openTab = name => { setTab(name); if (name === "apexlog") loadLog(); };
-  useEffect(() => { if (tab === "apexlog") loadLog(); }, []); // eslint-disable-line react-hooks/exhaustive-deps -- refreshed on the log tab
-  const reload = () => load().then(() => (tab === "apexlog" ? loadLog() : undefined));
+  const hasLogins = recordsLogins(state);
+  // a failed refresh keeps the rows that are already on the screen
+  const loadLogins = () => call("logins").then(r => setLogins({ rows: r.rows, error: "" }), err => setLogins(l => ({ rows: l.rows, error: err.message })));
+  // these two tabs load their rows only when they are open
+  const loadTab = name => (name === "apexlog" ? loadLog() : name === "logins" && hasLogins ? loadLogins() : undefined);
+  const openTab = name => { setTab(name); loadTab(name); };
+  useEffect(() => { loadTab(tab); }, [hasLogins]); // eslint-disable-line react-hooks/exhaustive-deps -- page refreshed on one of these tabs, or Code.gs was just updated
+  const reload = () => load().then(() => loadTab(tab));
   const refresh = () => reload().then(() => toast("Up to date"), toastError);
 
   // run a change on the sheet, then reload everything.
@@ -118,6 +125,9 @@ function Dashboard({ state, session, load }) {
         </section>
         <section id="tab-links" className={hiddenIf(tab !== "links", "card")}>
           <LinksTab {...shared} sender={sender} remover={remover} onRefresh={refresh} showResult={showResult} />
+        </section>
+        <section id="tab-logins" className={hiddenIf(tab !== "logins", "card")}>
+          <LoginsTab log={logins} supported={hasLogins} names={Object.fromEntries(state.users.map(u => [u.id, u.label]))} onRefresh={loadLogins} />
         </section>
         <section id="tab-apexlog" className={hiddenIf(tab !== "apexlog", "card")}>
           <LogTab log={log} onRefresh={loadLog} />
