@@ -2,6 +2,7 @@
 
 The React version of the Link Indexing dashboards (github.com/backlinkdgrowth/indexingtool).
 Same pages, same design, same Google Sheet. The User logins tab needs `Code.gs` version 14 or newer.
+Adding the same link more than once on the same day needs version 15 or newer.
 
 - User dashboard: `user.html` (`index.html` opens it)
 - Admin dashboard: `admin.html`

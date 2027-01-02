@@ -14,14 +14,11 @@ export function SubmitLinks({ left, used, submitting, onSubmit }) {
   async function submit(e) {
     e.preventDefault();
     if (!n || submitting) return;
-    // repeats inside the same paste only use one credit: drop them before sending
-    const seen = new Set(), repeats = [];
-    lines.forEach(l => { if (seen.has(l)) repeats.push(l); else seen.add(l); });
-    const send = [...seen];
-    if (send.length > left) return toast("You only have " + left + " credits left", "err");
-    const r = await onSubmit(send);
+    // repeated links are allowed: every line is sent and uses 1 credit
+    if (n > left) return toast("You only have " + left + " credits left", "err");
+    const r = await onSubmit(lines);
     if (!r) return;
-    setResults([...r.results, ...repeats.map(l => ({ ok: false, text: "Skipped, repeated in this list: " + l }))]);
+    setResults(r.results);
     if (r.added) { toast(plural(r.added, "link") + " submitted"); setText(""); }
   }
 
